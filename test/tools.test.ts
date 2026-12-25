@@ -199,6 +199,18 @@ describe("createMcpServer", () => {
 });
 
 describe("outputSchema option", () => {
+  it("keeps inherited server options", async () => {
+    class Options {
+      outputSchema = false;
+      get instructions() {
+        return "Use the tools";
+      }
+    }
+    const client = await connect({ userId: null }, new Options());
+
+    expect(client.getInstructions()).toBe("Use the tools");
+  });
+
   it("advertises output schemas by default", async () => {
     const client = await connect({ userId: null });
 
@@ -251,6 +263,10 @@ describe("outputSchema option", () => {
     const client = await connect({ userId: null }, undefined, overrideRouter);
 
     const { tools } = await client.listTools();
+    const result = await client.callTool({
+      name: "optOut",
+      arguments: { id: "1" },
+    });
 
     expect(
       tools.find((tool) => tool.name === "plain")?.outputSchema,
@@ -258,6 +274,44 @@ describe("outputSchema option", () => {
     expect(
       tools.find((tool) => tool.name === "optOut")?.outputSchema,
     ).toBeUndefined();
+    expect(result.content).toEqual([
+      { type: "text", text: JSON.stringify({ id: "1" }) },
+    ]);
+    expect(result.structuredContent).toBeUndefined();
+  });
+
+  it.each([
+    { options: undefined, expected: ["plain", "optIn"] },
+    { options: { outputSchema: false }, expected: ["optIn"] },
+  ])(
+    "applies to extractToolsFromProcedures with $options",
+    ({ options, expected }) => {
+      const tools = extractToolsFromProcedures(overrideRouter, options);
+
+      expect(
+        tools.filter((tool) => tool.outputSchema).map((tool) => tool.name),
+      ).toEqual(expected);
+    },
+  );
+
+  it("applies to trpcToMcpHandler", async () => {
+    const handler = trpcToMcpHandler(
+      overrideRouter,
+      { userId: null },
+      { outputSchema: false },
+    );
+    const client = new Client({ name: "test-client", version: "1.0.0" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("http://localhost/api/mcp"), {
+        fetch: (url, init) => handler(new Request(url, init)),
+      }),
+    );
+
+    const { tools } = await client.listTools();
+
+    expect(
+      tools.filter((tool) => tool.outputSchema).map((tool) => tool.name),
+    ).toEqual(["optIn"]);
   });
 });
 

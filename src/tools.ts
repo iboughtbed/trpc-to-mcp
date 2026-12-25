@@ -101,8 +101,14 @@ function toOutputSchema(output: unknown): Tool["outputSchema"] {
   }
 }
 
-/** Lists the MCP-enabled procedures of a router as MCP tool definitions. */
-export function extractToolsFromProcedures(router: AnyTRPCRouter): McpTool[] {
+/**
+ * Lists the MCP-enabled procedures of a router as MCP tool definitions.
+ * Takes the same options as `registerTrpcTools`.
+ */
+export function extractToolsFromProcedures(
+  router: AnyTRPCRouter,
+  options?: RegisterTrpcToolsOptions,
+): McpTool[] {
   // `_def.procedures` is flat at runtime, keyed by the dotted procedure path.
   const procedures: Record<string, AnyTRPCProcedure> = router._def.procedures;
   const tools: McpTool[] = [];
@@ -121,6 +127,9 @@ export function extractToolsFromProcedures(router: AnyTRPCRouter): McpTool[] {
       );
     }
 
+    const includeOutputSchema =
+      mcp.outputSchema ?? options?.outputSchema ?? true;
+
     tools.push({
       name: mcp.name ?? path.replace(/\./g, "_"),
       title: mcp.title,
@@ -131,7 +140,7 @@ export function extractToolsFromProcedures(router: AnyTRPCRouter): McpTool[] {
           : mcp.annotations,
       inputSchema: toInputSchema(inputs, path),
       outputSchema:
-        "output" in procedure._def
+        includeOutputSchema && "output" in procedure._def
           ? toOutputSchema(procedure._def.output)
           : undefined,
       path,
@@ -157,17 +166,6 @@ function advertise(schema: JsonSchema): StandardSchemaWithJSON {
   };
 }
 
-// The per-procedure override of the `outputSchema` option, from
-// `meta.mcp.outputSchema`. tRPC types procedure meta as `unknown`.
-function getOutputSchemaOverride(
-  router: AnyTRPCRouter,
-  path: string,
-): boolean | undefined {
-  const meta = router._def.procedures[path]?._def.meta;
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return (meta as McpMeta | undefined)?.mcp?.outputSchema;
-}
-
 /**
  * Registers every MCP-enabled procedure of `router` as a tool on `server`.
  * Calls go through tRPC's normal pipeline (middlewares, input and output
@@ -185,24 +183,15 @@ export function registerTrpcTools<TRouter extends AnyTRPCRouter>(
   const createContext =
     typeof ctx === "function" ? (ctx as McpContextFactory<TRouter>) : () => ctx;
 
-  return extractToolsFromProcedures(router).map((tool) => {
-    // `meta.mcp.outputSchema` wins over the global option.
-    const outputSchema =
-      tool.outputSchema &&
-      (getOutputSchemaOverride(router, tool.path) ??
-        options?.outputSchema ??
-        true)
-        ? advertise(tool.outputSchema)
-        : undefined;
-
-    return server.registerTool(
+  return extractToolsFromProcedures(router, options).map((tool) =>
+    server.registerTool(
       tool.name,
       {
         title: tool.title,
         description: tool.description,
         annotations: tool.annotations,
         inputSchema: advertise(tool.inputSchema),
-        outputSchema,
+        outputSchema: tool.outputSchema && advertise(tool.outputSchema),
       },
       async (args, mcpCtx: ServerContext): Promise<CallToolResult> => {
         const output: unknown = await callTRPCProcedure({
@@ -219,7 +208,7 @@ export function registerTrpcTools<TRouter extends AnyTRPCRouter>(
           ? await tool.transform(output)
           : [{ type: "text" as const, text: JSON.stringify(output ?? null) }];
 
-        if (!outputSchema) return { content };
+        if (!tool.outputSchema) return { content };
 
         // The procedure's `.output()` validator describes an object, and
         // tRPC ran it before returning.
@@ -227,6 +216,6 @@ export function registerTrpcTools<TRouter extends AnyTRPCRouter>(
         const structuredContent = output as Record<string, unknown>;
         return { content, structuredContent };
       },
-    );
-  });
+    ),
+  );
 }

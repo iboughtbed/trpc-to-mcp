@@ -30,7 +30,7 @@ export type McpMeta = {
   };
 };
 
-/** Options for `registerTrpcTools`. */
+/** Options for `registerTrpcTools` and the other functions that build tools from a router. */
 export type RegisterTrpcToolsOptions = {
   /**
    * Advertise each tool's `outputSchema` and return results as

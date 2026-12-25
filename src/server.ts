@@ -20,8 +20,7 @@ export function createMcpServer<TRouter extends AnyTRPCRouter>(
   ctx: McpContext<TRouter>,
   options?: ServerOptions & RegisterTrpcToolsOptions,
 ) {
-  const { outputSchema, ...serverOptions } = options ?? {};
-  const server = new McpServer(implementation, serverOptions);
-  registerTrpcTools(server, router, ctx, { outputSchema });
+  const server = new McpServer(implementation, options);
+  registerTrpcTools(server, router, ctx, options);
   return server;
 }
