@@ -143,6 +143,27 @@ t.procedure
   .query(({ input }) => db.user.find(input.id));
 ```
 
+Output schemas are part of `tools/list`, so clients may load them into context on every conversation. Pass `outputSchema: false` to register the tools without them. Results then contain only `content`, without `structuredContent`: the output as JSON text, or whatever `transformMcpProcedure` returns.
+
+```typescript
+createMcpServer(
+  { name: "my-app", version: "1.0.0" },
+  appRouter,
+  { db },
+  { outputSchema: false },
+);
+// or, on an existing server:
+registerTrpcTools(server, appRouter, { db }, { outputSchema: false });
+// or, with mcp-handler:
+trpcToMcpHandler(appRouter, createContext, { outputSchema: false });
+```
+
+`meta.mcp.outputSchema` overrides the option per procedure, so you can keep structured output on one tool while turning it off for the rest. tRPC replaces the whole `mcp` object when you chain `.meta()`, so repeat `enabled: true` and any other fields:
+
+```typescript
+mcpProcedure.meta({ mcp: { enabled: true, outputSchema: true } });
+```
+
 ## mcp-handler
 
 [mcp-handler](https://github.com/vercel/mcp-handler) turns an MCP server into a `(Request) => Promise<Response>` handler for Next.js, Nuxt, SvelteKit, Hono, and other frameworks. Install `mcp-handler` 2, then:
@@ -204,14 +225,14 @@ const tools = extractToolsFromProcedures(appRouter);
 
 ## API
 
-| Export                                         | Import from                               | Description                                                           |
-| ---------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------- |
-| `createMcpServer(info, router, ctx, options?)` | `trpc-to-mcp`                             | Creates an `McpServer` with the router's tools registered.            |
-| `registerTrpcTools(server, router, ctx)`       | `trpc-to-mcp`                             | Registers the router's tools on an existing `McpServer`.              |
-| `extractToolsFromProcedures(router)`           | `trpc-to-mcp`                             | Returns the tool definitions without a server.                        |
-| `transformMcpProcedure(procedure, transform)`  | `trpc-to-mcp`                             | Sets the MCP content a procedure's tool returns.                      |
-| `trpcToMcpHandler(router, ctx, options?)`      | `trpc-to-mcp/adapters/vercel-mcp-adapter` | Creates an mcp-handler request handler.                               |
-| `McpMeta`, `McpContext`, `McpTool`             | `trpc-to-mcp`                             | Types for procedure meta, the context argument, and tool definitions. |
+| Export                                                         | Import from                               | Description                                                                                 |
+| -------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `createMcpServer(info, router, ctx, options?)`                 | `trpc-to-mcp`                             | Creates an `McpServer` with the router's tools registered.                                  |
+| `registerTrpcTools(server, router, ctx, options?)`             | `trpc-to-mcp`                             | Registers the router's tools on an existing `McpServer`.                                    |
+| `extractToolsFromProcedures(router, options?)`                 | `trpc-to-mcp`                             | Returns the tool definitions without a server.                                              |
+| `transformMcpProcedure(procedure, transform)`                  | `trpc-to-mcp`                             | Sets the MCP content a procedure's tool returns.                                            |
+| `trpcToMcpHandler(router, ctx, options?)`                      | `trpc-to-mcp/adapters/vercel-mcp-adapter` | Creates an mcp-handler request handler.                                                     |
+| `McpMeta`, `McpContext`, `McpTool`, `RegisterTrpcToolsOptions` | `trpc-to-mcp`                             | Types for procedure meta, the context argument, tool definitions, and registration options. |
 
 ## Upgrading from 1.x
 

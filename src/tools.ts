@@ -17,6 +17,7 @@ import type {
   McpContextFactory,
   McpMeta,
   McpToolTransform,
+  RegisterTrpcToolsOptions,
 } from "./types";
 
 /** An MCP tool definition built from a tRPC procedure. */
@@ -100,8 +101,14 @@ function toOutputSchema(output: unknown): Tool["outputSchema"] {
   }
 }
 
-/** Lists the MCP-enabled procedures of a router as MCP tool definitions. */
-export function extractToolsFromProcedures(router: AnyTRPCRouter): McpTool[] {
+/**
+ * Lists the MCP-enabled procedures of a router as MCP tool definitions.
+ * Takes the same options as `registerTrpcTools`.
+ */
+export function extractToolsFromProcedures(
+  router: AnyTRPCRouter,
+  options?: RegisterTrpcToolsOptions,
+): McpTool[] {
   // `_def.procedures` is flat at runtime, keyed by the dotted procedure path.
   const procedures: Record<string, AnyTRPCProcedure> = router._def.procedures;
   const tools: McpTool[] = [];
@@ -120,6 +127,9 @@ export function extractToolsFromProcedures(router: AnyTRPCRouter): McpTool[] {
       );
     }
 
+    const includeOutputSchema =
+      mcp.outputSchema ?? options?.outputSchema ?? true;
+
     tools.push({
       name: mcp.name ?? path.replace(/\./g, "_"),
       title: mcp.title,
@@ -130,7 +140,7 @@ export function extractToolsFromProcedures(router: AnyTRPCRouter): McpTool[] {
           : mcp.annotations,
       inputSchema: toInputSchema(inputs, path),
       outputSchema:
-        "output" in procedure._def
+        includeOutputSchema && "output" in procedure._def
           ? toOutputSchema(procedure._def.output)
           : undefined,
       path,
@@ -160,17 +170,20 @@ function advertise(schema: JsonSchema): StandardSchemaWithJSON {
  * Registers every MCP-enabled procedure of `router` as a tool on `server`.
  * Calls go through tRPC's normal pipeline (middlewares, input and output
  * validation), and errors come back to the client as `isError` results.
+ * Pass `{ outputSchema: false }` to register the tools without advertised
+ * output schemas and structured content.
  */
 export function registerTrpcTools<TRouter extends AnyTRPCRouter>(
   server: McpServer,
   router: TRouter,
   ctx: McpContext<TRouter>,
+  options?: RegisterTrpcToolsOptions,
 ) {
   // A tRPC context is never a function, so a function here is a context factory.
   const createContext =
     typeof ctx === "function" ? (ctx as McpContextFactory<TRouter>) : () => ctx;
 
-  return extractToolsFromProcedures(router).map((tool) =>
+  return extractToolsFromProcedures(router, options).map((tool) =>
     server.registerTool(
       tool.name,
       {

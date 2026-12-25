@@ -21,7 +21,23 @@ export type McpMeta = {
     description?: string;
     /** Hints for MCP clients. Queries get `readOnlyHint: true` unless you override it. */
     annotations?: ToolAnnotations;
+    /**
+     * Advertise this tool's `outputSchema` and return results as
+     * `structuredContent`. Overrides the `outputSchema` option of
+     * `registerTrpcTools` for this procedure.
+     */
+    outputSchema?: boolean;
   };
+};
+
+/** Options for `registerTrpcTools` and the other functions that build tools from a router. */
+export type RegisterTrpcToolsOptions = {
+  /**
+   * Advertise each tool's `outputSchema` and return results as
+   * `structuredContent`. Defaults to `true`. `meta.mcp.outputSchema`
+   * overrides it per procedure.
+   */
+  outputSchema?: boolean;
 };
 
 /** Turns a procedure's output into MCP content. Set with `transformMcpProcedure`. */

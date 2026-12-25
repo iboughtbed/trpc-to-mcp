@@ -3,7 +3,11 @@ import type { AnyTRPCRouter } from "@trpc/server";
 import { createMcpHandler, type McpHandlerOptions } from "mcp-handler";
 
 import { registerTrpcTools } from "../tools";
-import type { MaybePromise, McpContext } from "../types";
+import type {
+  MaybePromise,
+  McpContext,
+  RegisterTrpcToolsOptions,
+} from "../types";
 
 export type { McpHandlerOptions };
 
@@ -15,13 +19,13 @@ export type { McpHandlerOptions };
 export function trpcToMcpHandler<TRouter extends AnyTRPCRouter>(
   router: TRouter,
   ctx: McpContext<TRouter>,
-  options: {
+  options: RegisterTrpcToolsOptions & {
     serverOptions?: McpHandlerOptions;
     callback?: (server: McpServer) => MaybePromise<void>;
   } = {},
 ) {
   return createMcpHandler(async (server) => {
-    registerTrpcTools(server, router, ctx);
+    registerTrpcTools(server, router, ctx, options);
     await options.callback?.(server);
   }, options.serverOptions);
 }
