@@ -257,7 +257,7 @@ pnpm format        # oxfmt
 pnpm build         # tsdown
 ```
 
-CI runs `format:check`, `lint`, `typecheck`, `test`, and `build` on every push.
+CI runs `format:check`, `lint`, `typecheck`, `test`, and `build` on every pull request and before each release.
 
 To release, add a changeset with `pnpm changeset` in your pull request. After it merges, the publish workflow opens a "Version Packages" pull request that bumps the version and updates `CHANGELOG.md`. Merging that pull request publishes to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers) and creates a GitHub release. No npm token is stored in the repository.
 
