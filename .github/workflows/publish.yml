@@ -3,10 +3,8 @@
 # https://docs.npmjs.com/trusted-publishers
 name: Publish
 on:
-  workflow_run:
-    workflows: [CI]
+  push:
     branches: [main]
-    types: [completed]
 
 permissions: {}
 
@@ -14,8 +12,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
 
 jobs:
+  ci:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/main.yml
+
   select-mode:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    needs: ci
     runs-on: ubuntu-latest
     outputs:
       mode: ${{ steps.select-mode.outputs.mode }}
